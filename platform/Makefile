@@ -73,6 +73,7 @@ ML_CAMS = \
     1100D.105 \
     1300D.110 \
     200D.101 \
+    200D2.103 \
     500D.111 \
     50D.109 \
     550D.109 \
@@ -221,8 +222,20 @@ $(BUILD_DIR):
 	@mkdir -p $(BUILD_DIR)/zip/ML/scripts/lib
 endif
 
-# copy in files that are never rebuilt
+# The zip staging directory. zip_contents lists this as a prerequisite, so it
+# needs a rule (the $(BUILD_DIR) rule above only creates $(BUILD_DIR) itself
+# when building from the platform dir).
 $(ZIP_DIR): | $(BUILD_DIR)
+	@mkdir -p $(ZIP_DIR)
+
+# copy in files that are never rebuilt
+# NOTE: these used to be part of the $(ZIP_DIR) rule, but that target is a
+# directory which already exists by the time make considers it, so on
+# incremental builds make thought it was up to date and the copies never ran
+# (ML/fonts stayed empty). Recreate the tree and copy for every zip.
+zip_contents::
+	@mkdir -p $(ZIP_DIR)/ML/cropmks $(ZIP_DIR)/ML/data $(ZIP_DIR)/ML/doc \
+		$(ZIP_DIR)/ML/fonts $(ZIP_DIR)/ML/modules $(ZIP_DIR)/ML/scripts/lib
 	$(CP) $(TOP_DIR)/data/cropmks/*.bmp $(BUILD_DIR)/zip/ML/cropmks
 	$(CP) $(TOP_DIR)/data/vram/*.lut $(BUILD_DIR)/zip/ML/data
 	-$(CP) -v $(TOP_DIR)/doc/cam/* $(BUILD_DIR)/zip/ML/doc
