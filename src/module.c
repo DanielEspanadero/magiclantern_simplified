@@ -54,6 +54,7 @@ static int module_load_symbols(TCCState *s, char *filename)
     char *buf = NULL;
     uint32_t count = 0;
     uint32_t pos = 0;
+    (void)count;
 
     if( FIO_GetFileSize( filename, &size ) != 0 )
     {

@@ -34,6 +34,13 @@ MODULE_OBJS = $(BUILD_DIR)/$(LUA_SRC)/ml-lua-shim.o \
 MODULE_CFLAGS += -DLUA_32BITS -DLUA_COMPAT_FLOATSTRING -Idietlibc/include/ \
                  -Wno-undef
 
+# dietlibc's sys/cdefs.h shadows newlib's and does not define the
+# attribute macros used by the toolchain's newlib setjmp.h (GCC 16 era).
+# Restore them with their real semantics so the toolchain headers parse
+# and longjmp keeps its noreturn behavior.
+MODULE_CFLAGS += -D"__dead2=__attribute__((__noreturn__))" \
+                 -D"__returns_twice=__attribute__((__returns_twice__))"
+
 # include modules environment
 include $(TOP_DIR)/modules/Makefile
 .DEFAULT_GOAL := $(BUILD_DIR)/module_complete

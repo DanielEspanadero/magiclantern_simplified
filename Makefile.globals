@@ -106,6 +106,10 @@ else
     CFLAGS += -Werror
 endif
 
+# GCC 16 flags additional unused-but-set variables across the tree.
+# Keep this single warning class non-fatal; other -Werror checks stay on.
+CFLAGS += -Wno-unused-but-set-variable
+
 ifeq ($(CONFIG_GDB),y)
     CFLAGS += -DCONFIG_GDB
     ML_OBJS += $(BUILD_DIR)/gdb.o
