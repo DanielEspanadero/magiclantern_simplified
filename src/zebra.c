@@ -3762,6 +3762,14 @@ void draw_histogram_and_waveform(int allow_play)
 #endif
 
 #ifdef FEATURE_HISTOGRAM
+    /* Lift the histogram above the bottom ML info bar on the 200D2 layout.
+     * A plain constant rather than a declaration: for CONFIG_4_3_SCREEN cams
+     * the code above ends in "else", so a declaration there is not valid. */
+    #ifdef CONFIG_200D2
+    #define HIST_BOTTOM_PAD 38
+    #else
+    #define HIST_BOTTOM_PAD 0
+    #endif
     if( hist_draw && !WAVEFORM_FULLSCREEN)
     {
         extern int console_visible;
@@ -3770,20 +3778,16 @@ void draw_histogram_and_waveform(int allow_play)
             BMP_LOCK( hist_draw_image( os.x0 + 500,  1); )
         else
         #endif
-        #ifdef CONFIG_200D2
-        const int hist_bottom_pad = 38;
-        #else
-        const int hist_bottom_pad = 0;
-        #endif
         if (should_draw_bottom_graphs())
-            BMP_LOCK( hist_draw_image( os.x0 + 50,  480 - hist_height - 1 - hist_bottom_pad); )
+            BMP_LOCK( hist_draw_image( os.x0 + 50,  480 - hist_height - 1 - HIST_BOTTOM_PAD); )
         else if (console_visible)
             BMP_LOCK( hist_draw_image( os.x_max - HIST_WIDTH - 5, os.y0 + 70); )
         else if (screen_layout == SCREENLAYOUT_3_2)
-            BMP_LOCK( hist_draw_image( os.x_max - HIST_WIDTH - 2,  os.y_max - (lv ? os.off_169 + 10 : 0) - hist_height - 1 - hist_bottom_pad); )
+            BMP_LOCK( hist_draw_image( os.x_max - HIST_WIDTH - 2,  os.y_max - (lv ? os.off_169 + 10 : 0) - hist_height - 1 - HIST_BOTTOM_PAD); )
         else
             BMP_LOCK( hist_draw_image( os.x_max - HIST_WIDTH - 5, os.y0 + 100); )
     }
+    #undef HIST_BOTTOM_PAD
 #endif
 
     if (menu_active_and_not_hidden()) return;
