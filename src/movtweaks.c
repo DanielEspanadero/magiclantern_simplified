@@ -942,7 +942,7 @@ static void change_mov_time_limit(void* priv, int delta)
     // We have our target max time. If user requests 30 min,
     // we revert to stock, which technically is 29m 59s.
     // Otherwise, we patch in the new limit.
-    struct patch patches[2] = {
+    struct patch patches[] = {
         {
             .addr = (uint8_t *)MVR_TIME_LIMIT_NORMAL_FPS,
             .old_value = 0x1b7358, // 29m59s
@@ -956,16 +956,33 @@ static void change_mov_time_limit(void* priv, int delta)
             .new_value = mov_time_limit * 1000,
             .size = 4,
             .description = "MOV time limit, high FPS"
-        }
+        },
+#ifdef MVR_TIME_LIMIT_CHECK_GUARD
+        {
+            .addr = (uint8_t *)MVR_TIME_LIMIT_CHECK_GUARD,
+            .old_value = 0, // placeholder; captured after unpatching
+            .new_value = 0x47702000, // movs r0,#0 ; bx lr
+            .size = 4,
+            .description = "MOV time limit guard"
+        },
+#endif
     };
-    unpatch_memory((uint32_t)patches[0].addr);
-    unpatch_memory((uint32_t)patches[1].addr);
+    for (uint32_t i = 0; i < COUNT(patches); i++)
+    {
+        unpatch_memory((uint32_t)patches[i].addr);
+    }
+#ifdef MVR_TIME_LIMIT_CHECK_GUARD
+    /* the guard is code: read its original bytes only after unpatch_memory()
+     * restored them, otherwise a second call in the same boot captures our own patch
+     * and apply_patches() fails with E_PATCH_OLD_VALUE_MISMATCH */
+    patches[COUNT(patches) - 1].old_value = *(uint32_t *)MVR_TIME_LIMIT_CHECK_GUARD;
+#endif
     if (mov_time_limit == 30 * 60)
     {
         return;
     }
 
-    apply_patches(patches, 2);
+    apply_patches(patches, COUNT(patches));
     return;
 }
 #endif // FEATURE_OVERRIDE_MOVIE_30_MIN_LIMIT

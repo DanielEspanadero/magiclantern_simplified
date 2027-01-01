@@ -1,5 +1,11 @@
 #define FEATURE_VRAM_RGBA
 
+// Working, not thoroughly tested.
+// Cannot remap rom1 due to reads hanging cam
+// if accessed as early as we do remap.
+#define CONFIG_MMU_REMAP
+#define CONFIG_SGI_HANDLERS
+
 #define CONFIG_COMPOSITOR_XCM
 #define CONFIG_COMPOSITOR_DEDICATED_LAYER
 #define CONFIG_COMPOSITOR_XCM_V2
@@ -35,9 +41,8 @@
 #define FEATURE_MOVIE_REC_KEY
 #define FEATURE_REC_NOTIFY
 #define FEATURE_REC_INDICATOR
-/* Needs ROM patching (CONFIG_MMU_REMAP), not ported yet for 200D2:
- * without it apply_patches() is a stub and the menu value does nothing. */
-//~ #define FEATURE_OVERRIDE_MOVIE_30_MIN_LIMIT
+/* ROM-patched MOV/MP4 time limit override; requires CONFIG_MMU_REMAP */
+#define FEATURE_OVERRIDE_MOVIE_30_MIN_LIMIT
 
 /* Stage 7: LiveView RAW engine (EVF_STATE + Mem1Path ch3 + RscMgr Mem ID 15) */
 #define CONFIG_RAW_LIVEVIEW

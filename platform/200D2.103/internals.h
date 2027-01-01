@@ -9,6 +9,12 @@
 /** This camera has a DIGIC VIII chip */
 #define CONFIG_DIGIC_VIII
 
+/** has inter-core RPC (so far this has always been dependent on SGI, 0xc) */
+#define CONFIG_RPC
+
+/** DIGIC 8 has an MMU; used for ROM remapping (CONFIG_MMU_REMAP) */
+#define CONFIG_MMU
+
 /** DIGIC 8 does not have bitmap font in ROM */
 #define CONFIG_NO_BFNT
 

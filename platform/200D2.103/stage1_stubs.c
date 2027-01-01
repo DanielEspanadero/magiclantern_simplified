@@ -9,6 +9,7 @@
 #include <stdint.h>
 #include <stddef.h>
 #include <string.h>
+#include "config-defines.h"
 
 int stage1_dummy_zero = 0;
 int winsys_bmp_dirty_bit_neg = 0;
@@ -68,5 +69,9 @@ int picstyle_get_current_saturation(void) { return 0; }
 int picstyle_get_current_color_tone(void) { return 0; }
 
 struct patch;
+/* Real implementations live in src/patch.c when CONFIG_MMU_REMAP is enabled;
+ * keep these placeholders for stage1 builds without it. */
+#if !defined(CONFIG_MMU_REMAP)
 int apply_patches(struct patch *patches, uint32_t count) { (void)patches; (void)count; return 0; }
 int unpatch_memory(uintptr_t addr) { (void)addr; return 0; }
+#endif

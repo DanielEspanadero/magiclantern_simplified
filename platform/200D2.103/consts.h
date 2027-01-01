@@ -23,6 +23,11 @@
 /* Covers firmware_entry (0xE0040000) through end of cstart literal pool (0xE00401E0) */
 #define FIRMWARE_ENTRY_LEN          0x220
 
+#define CANON_ORIG_MMU_TABLE_ADDR   0xE0000000 /* Yes, this is the rom start, yes, there is code there.
+                                                 * I assume ARM MMU alignment magic means this is okay,
+                                                 * presumably the tables themselves don't use the early part.
+                                                 * I don't have an exact ref in ARM manual. */
+
 /* Verified in init_task / SysMem / DryOS IRQ & SGI dispatch */
 #define MALLOC_STRUCT_ADDR          0x5E554
 #define DRYOS_ASSERT_HANDLER        0x4000
@@ -112,6 +117,10 @@ extern int winsys_bmp_dirty_bit_neg;
  * uint32s sit next to each other, followed by the MOVIE_FILTER_MINI table. */
 #define MVR_TIME_LIMIT_NORMAL_FPS   0xe05678c4
 #define MVR_TIME_LIMIT_HIGH_FPS     0xe05678c8
+/* handleMovieRecordSecCountEvent (0xe04477ea) skips the 29:59 check when
+ * IsAvailMovieRecTime (0xe05658d0) returns non-zero; it does during normal
+ * MP4 recording on this firmware. Patch it to "movs r0,#0 ; bx lr". */
+#define MVR_TIME_LIMIT_CHECK_GUARD  0xe05658d0
 
 #define GUIMODE_WB                  5
 #define GUIMODE_FOCUS_MODE          9

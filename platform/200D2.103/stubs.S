@@ -20,6 +20,18 @@ THUMB_FN(0xE0040224, init_task)               /* [0xe00401dc]=0xe0040225; "/_ter
 THUMB_FN(0xE0637DB0, dcache_clean)            /* 0xE0040068 & 0xE004009E: bl 0xe0637db0 (mcr p15 c7,c10,1) */
 THUMB_FN(0xE0637E14, dcache_clean_invalidate) /* System::Cache: mcr p15 c7,c14,1 + L2 sync */
 THUMB_FN(0xE0637E84, icache_invalidate)       /* 0xE0040072 & 0xE00400A8: bl 0xe0637e84 (mcr p15 c7,c5,1) */
+THUMB_FN(0xE0637DDC, dcache_clean_multicore)  /* loop over both cores with mcr p15 c7,c10,{2}, writes 0 to 0xc1100730; only caller 0xe06b88c0 */
+
+/** MMU / RPC (CONFIG_MMU_REMAP) **/
+THUMB_FN(0xE05F0888, change_mmu_tables)       /* updates TTBRs + TLBIALL; caller 0xe0066ca0 passes L1 + 0x4800 + cpu*0x80, L1 */
+THUMB_FN(0xE0624884, memcpy_dryos)            /* DryOS symbol table entry; Thumb function (macro adds bit 0) */
+THUMB_FN(0xDF002C52, _request_RPC)            /* DryOS symbol table entry; SGI handler 12 (table *(0x402c)=0x5dd10, sgi[12]=0xdf002ab3);
+                                                 * allows CPU0/CPU1 to pass a func pointer + param to the other core.
+                                                 * Passing NULL func pointer suspends the other CPU until non-NULL.
+                                                 * Don't call directly: without clear_RPC_request() the target CPU
+                                                 * repeatedly calls the func pointer forever. Use request_RPC(). */
+THUMB_FN(0xDF002C72, clear_RPC_request)       /* DryOS symbol table entry; SGI handler 13 (sgi[13]=0xdf002c95);
+                                                 * resets the RPC request to prevent calling the function forever */
 
 /** Tasks, scheduling & interrupts **/
 DATA_PTR(    0x1010, current_interrupt)       /* 0xE038DD2C: str r5, [0x1000, #0x10] in IRQ dispatcher 0xe038dcf4 */
