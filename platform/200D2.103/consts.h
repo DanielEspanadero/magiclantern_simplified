@@ -107,6 +107,12 @@ extern int winsys_bmp_dirty_bit_neg;
 #define MVR_FRAME_NUMBER            (MVR_190_STRUCT ? *(int *)(0x2074 + (uintptr_t)MVR_190_STRUCT) : 0) /* 0xe07c8c28 */
 #define MVR_BYTES_WRITTEN           (MVR_190_STRUCT ? MEM(0x2170 + (uintptr_t)MVR_190_STRUCT) : 0)      /* CurrentFileSize @ 0xe06f9d22 */
 
+/* Movie recording time limits, as ms values in ROM0 found via the 29m59s
+ * (0x1b7358 = 1799000) and 7m29s (0x6d9e8 = 449000) literals; the two
+ * uint32s sit next to each other, followed by the MOVIE_FILTER_MINI table. */
+#define MVR_TIME_LIMIT_NORMAL_FPS   0xe05678c4
+#define MVR_TIME_LIMIT_HIGH_FPS     0xe05678c8
+
 #define GUIMODE_WB                  5
 #define GUIMODE_FOCUS_MODE          9
 #define GUIMODE_DRIVE_MODE          8
