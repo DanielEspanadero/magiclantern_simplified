@@ -122,6 +122,13 @@ extern int winsys_bmp_dirty_bit_neg;
  * MP4 recording on this firmware. Patch it to "movs r0,#0 ; bx lr". */
 #define MVR_TIME_LIMIT_CHECK_GUARD  0xe05658d0
 
+/* Movie engine (MVR) stop limit in seconds: MVR_190 struct + 0x2178, stock 1799.
+ * Written in RAM by the tweak so the engine stops at the configured limit
+ * (the same 1799 s cap also appears as movw immediates, but those live in a
+ * second ROM page the 200D2 MMU space cannot remap). */
+#define MVR_TIME_LIMIT_STOCK_NORMAL_S  1799
+#define MVR_190_MAX_REC_SEC_OFFSET     0x2178
+
 #define GUIMODE_WB                  5
 #define GUIMODE_FOCUS_MODE          9
 #define GUIMODE_DRIVE_MODE          8

@@ -21,6 +21,38 @@
 #include "patch.h"
 
 
+#if defined(CONFIG_200D2) && defined(MVR_190_MAX_REC_SEC_OFFSET)
+/* Write the movie engine's own stop limit (seconds) to MVR_190 + 0x2178.
+ * Stock value is 1799 (29:59). */
+static uint32_t mov_limit_mvr_target = 0; /* 0 = untouched/stock */
+
+static uint32_t *mov_limit_mvr_field(void)
+{
+    uintptr_t base = (uintptr_t)MVR_190_STRUCT;
+    if (!base)
+        return 0;
+    return (uint32_t *)(base + MVR_190_MAX_REC_SEC_OFFSET);
+}
+
+static void mov_time_limit_write_mvr_sec(uint32_t secs)
+{
+    mov_limit_mvr_target = secs;
+    uint32_t *f = mov_limit_mvr_field();
+    if (f && *f != secs)
+        *f = secs;
+}
+
+/* Canon may rewrite the field; re-assert it while recording */
+static void mov_time_limit_reassert_mvr_sec(void)
+{
+    if (!mov_limit_mvr_target)
+        return;
+    uint32_t *f = mov_limit_mvr_field();
+    if (f && (*f == MVR_TIME_LIMIT_STOCK_NORMAL_S || *f == mov_limit_mvr_target))
+        *f = mov_limit_mvr_target;
+}
+#endif
+
 #ifdef FEATURE_REC_NOTIFY
 
 #ifdef CONFIG_BLUE_LED
@@ -361,6 +393,11 @@ void movtweak_step()
 #ifdef CONFIG_200D2
     extern void sync_mvr_recording_state(void);
     sync_mvr_recording_state();
+    {
+#ifdef MVR_190_MAX_REC_SEC_OFFSET
+        mov_time_limit_reassert_mvr_sec();
+#endif
+    }
 #endif
 
     #ifdef FEATURE_MOVIE_REC_KEY
@@ -979,10 +1016,17 @@ static void change_mov_time_limit(void* priv, int delta)
 #endif
     if (mov_time_limit == 30 * 60)
     {
+#if defined(CONFIG_200D2) && defined(MVR_190_MAX_REC_SEC_OFFSET)
+        if (mov_limit_mvr_target)
+            mov_time_limit_write_mvr_sec(MVR_TIME_LIMIT_STOCK_NORMAL_S);
+#endif
         return;
     }
 
     apply_patches(patches, COUNT(patches));
+#if defined(CONFIG_200D2) && defined(MVR_190_MAX_REC_SEC_OFFSET)
+    mov_time_limit_write_mvr_sec((uint32_t)mov_time_limit);
+#endif
     return;
 }
 #endif // FEATURE_OVERRIDE_MOVIE_30_MIN_LIMIT
