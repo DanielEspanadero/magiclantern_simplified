@@ -343,8 +343,9 @@ null_pointer_check()
 // However...  we're also suppressing possible warnings about usage of the msg array!
 // When we get to gcc 16, let's see if we can remove the above pragma.
 // EDIT: 15 did not fix it.  Bump the check to 16.
+// EDIT: 16 does not fix it either (still -Werror=array-bounds), bump to 17.
 #ifdef __GNUC__
-    #if __GNUC__ > 15
+    #if __GNUC__ > 16
         #error "Please check if the preceding pragma is no longer required"
     #endif
 #endif
