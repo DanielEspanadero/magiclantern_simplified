@@ -55,8 +55,10 @@ void LoadCalendarFromRTC(void *tm)
     if (tm) memset(tm, 0, 36);
 }
 
-/* Stage 6: remaining no-ops for screenshot & low-level engio (audio & bitrate are now linked) */
+/* Stage 6: remaining no-ops for low-level engio (audio & bitrate are now linked) */
+#ifndef FEATURE_SCREENSHOT
 int take_screenshot(char *filename, uint32_t mode) { (void)filename; (void)mode; return 0; }
+#endif
 void _EngDrvOut(uint32_t reg, uint32_t val) { (void)reg; (void)val; }
 void _engio_write(uint32_t *reg_list) { (void)reg_list; }
 uint32_t shamem_read(uint32_t addr) { (void)addr; return 0; }

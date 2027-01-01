@@ -8,29 +8,11 @@
 
 #ifdef FEATURE_SCREENSHOT
 
-// Takes a buffer containing 24-bpp RGB data, 3 bytes per pixel,
-// saves to BMP format through the provided file handle.
-// Width and height are in pixels.
-// Caller is responsible for ensuring buffer is large enough!
-// Caller is responsible for closing handle.
-static int save_bmp_file(FILE *fp, uint8_t *rgb, uint32_t width, uint32_t height)
+// Writes the 54-byte BMP file + image header to buf.
+// Width and height are in pixels; height is stored negated so rows
+// can be written top-to-bottom.
+static void write_bmp_header(uint8_t *buf, uint32_t width, uint32_t height, uint32_t file_size)
 {
-    // working from:
-    // https://cdn.hackaday.io/files/274271173436768/Simplified%20Windows%20BMP%20Bitmap%20File%20Format%20Specification.htm
-
-    // For BMP, scanlines must be padded so each line is a multiple of 4 bytes.
-    uint32_t pad_len = 4 - (width % 4);
-    if (pad_len == 4)
-        pad_len = 0;
-    uint32_t file_size = 54 // fixed header size
-                         + (height * width * 3)
-                         + (height * pad_len);
-
-    uint8_t *buf = malloc(file_size);
-    if (buf == NULL)
-        return -1;
-    uint8_t *buf_start = buf;
-
     // fixed header with BMP magic
 /*
     struct bmp_file_header bmp_file_header =
@@ -49,7 +31,7 @@ static int save_bmp_file(FILE *fp, uint8_t *rgb, uint32_t width, uint32_t height
     *buf++ = (uint8_t)((file_size >> 8) & 0xff);
     *buf++ = (uint8_t)((file_size >> 16) & 0xff);
     *buf++ = (uint8_t)((file_size >> 24) & 0xff);
-    *buf++ = 0;; // reserved, always 0
+    *buf++ = 0; // reserved, always 0
     *buf++ = 0;
     *buf++ = 0;
     *buf++ = 0;
@@ -107,8 +89,33 @@ static int save_bmp_file(FILE *fp, uint8_t *rgb, uint32_t width, uint32_t height
         *(buf + 3) = 0;
         buf += 4;
     }
+}
 
-    height = -height; // restore, so we can loop using it
+// Takes a buffer containing 24-bpp RGB data, 3 bytes per pixel,
+// saves to BMP format through the provided file handle.
+// Width and height are in pixels.
+// Caller is responsible for ensuring buffer is large enough!
+// Caller is responsible for closing handle.
+static int save_bmp_file(FILE *fp, uint8_t *rgb, uint32_t width, uint32_t height)
+{
+    // working from:
+    // https://cdn.hackaday.io/files/274271173436768/Simplified%20Windows%20BMP%20Bitmap%20File%20Format%20Specification.htm
+
+    // For BMP, scanlines must be padded so each line is a multiple of 4 bytes.
+    uint32_t pad_len = 4 - (width % 4);
+    if (pad_len == 4)
+        pad_len = 0;
+    uint32_t file_size = 54 // fixed header size
+                         + (height * width * 3)
+                         + (height * pad_len);
+
+    uint8_t *buf = malloc(file_size);
+    if (buf == NULL)
+        return -1;
+    uint8_t *buf_start = buf;
+
+    write_bmp_header(buf, width, height, file_size);
+    buf += 54;
 
     // now, the padded image data
     for (uint32_t r = 0; r < height; r++)
@@ -307,6 +314,9 @@ int take_screenshot( char* filename, uint32_t mode )
     uint8_t *rgb = NULL;
     uint8_t *bmp_copy = NULL;
     uint32_t *yuv_copy = NULL;
+#if defined(CONFIG_200D2)
+    uint8_t *row = NULL;
+#endif
 
     beep();
     info_led_on();
@@ -335,6 +345,15 @@ int take_screenshot( char* filename, uint32_t mode )
     }
 
     /* do a fast temporary copy of the VRAMs to minimize motion artifacts (tearing) */
+#if defined(CONFIG_200D2)
+    /* Allocate the always-needed BMP snapshot: the 200D2 has a small
+     * malloc pool away from the main AllocateMemory region. */
+    bmp_copy = tmp_malloc(720 * 480);
+    if (!bmp_copy)
+        goto err;
+    /* Read the YUV422 buffer directly while streaming rows: no yuv_copy
+     * allocation (it does not fit in the 200D2 temporary pool). */
+#else
     if (save_yuv)
     {
         yuv_copy = tmp_malloc(vram_lv.width * vram_lv.pitch);
@@ -346,11 +365,101 @@ int take_screenshot( char* filename, uint32_t mode )
     bmp_copy = tmp_malloc(720 * 480);
     if (!bmp_copy)
         goto err;
+#endif
     for (int y = 0; y < 480; y++)
     {
         memcpy(bmp_copy + y*720, &bvram[BM(0,y)], 720);
     }
 
+#if defined(CONFIG_200D2)
+    /* Low-memory path: stream one 720-pixel row at a time straight to the
+     * BMP instead of allocating ~1 MB RGB and BMP staging buffers. */
+    row = malloc(720 * 3);
+    if (!row)
+        goto err;
+
+    /* output filename */
+    char path[100];
+
+    if (filename == SCREENSHOT_FILENAME_AUTO)
+    {
+        get_numbered_file_name("VRAM%d.BMP", 9999, path, sizeof(path));
+    }
+    else
+    {
+        if (strchr(filename, '%'))
+        {
+            get_numbered_file_name(filename, 9999, path, sizeof(path));
+        }
+        else
+        {
+            snprintf(path, sizeof(path), "%s", filename);
+        }
+    }
+
+    FILE *f = FIO_CreateFile(path);
+    if (!f)
+        goto err;
+
+    const uint32_t row_bytes = 720 * 3;
+    uint8_t header[54];
+    write_bmp_header(header, 720, 480, 54 + 480 * row_bytes);
+    FIO_WriteFile(f, header, sizeof(header));
+
+    for (int y = 0; y < 480; y++)
+    {
+        uint8_t *out = row;
+        for (int x = 0; x < 720; x++)
+        {
+            int p = 0;
+            uint8_t Y = 0; int8_t U = 0; int8_t V = 0;
+            int R, G, B, A;
+            uint32_t colour;
+
+            if (save_bmp)
+            {
+                /* get pixel at (x,y) */
+                p = bmp_copy[x + y*720];
+
+                colour = indexed2rgb(p);
+                R = colour & 0xff;
+                G = (colour & 0xff00) >> 0x8;
+                B = (colour & 0xff0000) >> 0x10;
+                A = (colour & 0xff000000) >> 0x18;
+            }
+            else
+            {
+                // don't save BMP overlay => force pixel transparent
+                A = 0x00;
+            }
+
+            uint32_t uyvy = 0;
+            if (A == 0x00) // ML pixel transparent, consider drawing Canon pixel
+            {
+                if (save_yuv)
+                {
+                    /* Read directly from lvram (same stride vram_lv.pitch) */
+                    uyvy = yuv422_get_pixel((uint32_t *)lvram, BM2LV(x,y)/2);
+                }
+                Y = UYVY_GET_AVG_Y(uyvy);
+                U = UYVY_GET_U(uyvy);
+                V = UYVY_GET_V(uyvy);
+                yuv2rgb(Y, U, V, &B, &G, &R);
+            }
+            *out++ = B;
+            *out++ = G;
+            *out++ = R;
+        }
+        FIO_WriteFile(f, row, row_bytes);
+    }
+
+    FIO_CloseFile(f);
+    info_led_off();
+    free(row); row = 0;
+    free(bmp_copy); bmp_copy = 0;
+    free(yuv_copy); yuv_copy = 0;
+    return 1;
+#else
     /* setup output buffer */
     /* todo: support HDMI resolutions? */
     rgb = malloc(720 * 480 * 3);
@@ -429,17 +538,20 @@ int take_screenshot( char* filename, uint32_t mode )
 
     FILE *f = FIO_CreateFile(path);
     if (!f)
-    {
         goto err;
-    }
 
     /* 8-bit RGB BMP */
     save_bmp_file(f, rgb, 720, 480);
     FIO_CloseFile(f);
     free(rgb);
     return 1;
+#endif
 
 err:
+#if defined(CONFIG_200D2)
+    if (row)
+        free(row);
+#endif
     if (rgb)
         free(rgb);
     if (bmp_copy)
