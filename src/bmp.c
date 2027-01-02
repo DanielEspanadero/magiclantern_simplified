@@ -28,6 +28,7 @@
 #include "bmp.h"
 #include "font.h"
 #include "compositor.h"
+#include "dialog.h"
 #include <stdarg.h>
 #include "propvalues.h"
 #include "zebra.h"
@@ -313,6 +314,11 @@ void refresh_yuv_from_rgb(void)
 void rgba_buffer_clear()
 {
     if (rgb_vram_info == NULL) return;
+#ifdef CONFIG_200D2
+    /* only clear our own layer, never the Canon GUI buffer */
+    extern int _rgb_vram_layer_id;
+    if (_rgb_vram_layer_id == CANON_GUI_LAYER_ID) return;
+#endif
     bzero32(rgb_vram_info->bitmap_data, BMP_VRAM_SIZE*4);
 }
 
@@ -811,6 +817,25 @@ getfilesize_fail:
 
 void clrscr()
 {
+#ifdef CONFIG_200D2
+    /* the fallback layer is Canon's: clear, then let Canon repaint its
+     * own screen so ML drawings don't leave the photo LCD blank */
+    extern int _rgb_vram_layer_id;
+    if (_rgb_vram_layer_id == CANON_GUI_LAYER_ID)
+    {
+        extern struct dialog* LiveViewApp_dialog;
+        extern struct dialog* ShootOlcApp_dialog;
+        extern struct dialog* PlayMain_dialog;
+        BMP_LOCK( bmp_fill( 0x0, BMP_W_MINUS, BMP_H_MINUS, BMP_TOTAL_WIDTH, BMP_TOTAL_HEIGHT ); )
+        if (LiveViewApp_dialog)
+            dialog_redraw(LiveViewApp_dialog);
+        else if (ShootOlcApp_dialog)
+            dialog_redraw(ShootOlcApp_dialog);
+        else if (PlayMain_dialog)
+            dialog_redraw(PlayMain_dialog);
+        return;
+    }
+#endif
     BMP_LOCK( bmp_fill( 0x0, BMP_W_MINUS, BMP_H_MINUS, BMP_TOTAL_WIDTH, BMP_TOTAL_HEIGHT ); )
     #ifdef FEATURE_VRAM_RGBA
     // clear RGBA buffer
